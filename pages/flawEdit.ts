@@ -10,7 +10,6 @@ export type AffectImpact = 'LOW' | 'MODERATE' | 'IMPORTANT' | 'CRITICAL' | '';
 
 export interface AffectData {
   productStream?: string;
-  module?: string;
   component?: string;
   purl?: string;
   affectedness?: Affectedness;
@@ -19,20 +18,25 @@ export interface AffectData {
 }
 
 /**
- * Column indices for the affects table based on OSIM's columnDefinitions.tsx:
- * 0=Checkbox, 1=Related CVEs, 2=Label, 3=Product Stream, 4=Module, 5=Component,
- * 6=Analyzed Component (PURL), 7=Subpackage PURLs, 8=Affectedness,
- * 9=Not Affected Justification, 10=Resolution, 11=Impact, 12+=CVSS/Trackers/Actions
+ * Visible-column indices for the affects table (default order, nothing hidden).
+ * Matches osim columnDefinitions.tsx as of 2026.12.1:
+ * 0=Checkbox, 1=Related CVEs, 2=Label, 3=Provenance, 4=Product Stream,
+ * 5=Module, 6=Team, 7=Component, 8=Analyzed Component (PURL),
+ * 9=Subpackage PURLs, 10=Affectedness, 11=Not Affected Justification,
+ * 12=Resolution, 13=Impact, then CVSS / trackers / dates / actions.
+ * Module and Team are read-only; OSIDB fills them from the product stream.
  */
 export const AFFECT_COLUMN_MAP = {
-  'Product Stream': 3,
-  'Module': 4,
-  'Component': 5,
-  'PURL': 6,
-  'Affectedness': 8,
-  'Justification': 9,
-  'Resolution': 10,
-  'Impact': 11,
+  'Provenance': 3,
+  'Product Stream': 4,
+  'Module': 5,
+  'Team': 6,
+  'Component': 7,
+  'PURL': 8,
+  'Affectedness': 10,
+  'Justification': 11,
+  'Resolution': 12,
+  'Impact': 13,
 } as const;
 
 export class FlawEditPage extends FlawCreatePage {
@@ -213,6 +217,7 @@ export class FlawEditPage extends FlawCreatePage {
     const columnIndex = AFFECT_COLUMN_MAP[columnName];
 
     const cell = row.locator('td').nth(columnIndex);
+    await cell.scrollIntoViewIfNeeded();
 
     // EditableCell starts in display mode (span); double-click to enter edit mode
     await cell.dblclick();
@@ -233,7 +238,6 @@ export class FlawEditPage extends FlawCreatePage {
   async addAffect(options: AffectData = {}) {
     const {
       productStream = 'rhel-8.10.0',
-      module = 'rhel-8',
       component = 'kernel',
       purl,
       affectedness = 'AFFECTED',
@@ -244,11 +248,9 @@ export class FlawEditPage extends FlawCreatePage {
     await this.clickAddNewAffect();
     const newRow = this.getEditingAffectRow();
 
-    // Fill Product Stream (required)
+    // Product stream is the only stream identity the analyst types.
+    // Module and Team stay empty here; OSIDB derives them on save.
     await this.fillAffectField(newRow, 'Product Stream', productStream);
-
-    // Fill Module
-    await this.fillAffectField(newRow, 'Module', module);
 
     // Fill Component (required)
     await this.fillAffectField(newRow, 'Component', component);

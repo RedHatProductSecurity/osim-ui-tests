@@ -32,7 +32,6 @@ test.describe('tracker manager', () => {
       // Tracker manager only appears when affects exist
       await flawEditPage.addAffect({
         productStream: 'rhel-8.10.0',
-        module: 'rhel-8',
         component: 'kernel',
         purl: 'pkg:rpm/redhat/kernel@5.14.0',
         affectedness: 'AFFECTED',
