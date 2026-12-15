@@ -20,7 +20,7 @@ test.describe('affects', () => {
     const page = await browser.newPage();
     await setupFlawPage(page, flawId);
     const flawEditPage = new FlawEditPage(page);
-    await flawEditPage.addAffect({ productStream: 'rhel-8.10.0', module: 'rhel-8', component: 'kernel' });
+    await flawEditPage.addAffect({ productStream: 'rhel-8.10.0', component: 'kernel' });
     await flawEditPage.submitButton.click();
     await expect(page.getByText(/\d+ affects? created/i)).toBeVisible({ timeout: 60000 });
     await page.close();
@@ -39,7 +39,7 @@ test.describe('affects', () => {
     });
 
     test('can add affect', async ({ page, flawEditPage }) => {
-      await flawEditPage.addAffect({ productStream: 'rhel-8.10.0', module: 'rhel-8', component: 'kernel' });
+      await flawEditPage.addAffect({ productStream: 'rhel-8.10.0', component: 'kernel' });
       await flawEditPage.submitButton.click();
       await expect(page.getByText(/\d+ affects? created/i)).toBeVisible({ timeout: 60000 });
     });
@@ -88,6 +88,7 @@ test.describe('affects', () => {
       // TODO: nth() indices break if columns are hidden/reordered via user settings (persisted in browser).
       // Fix requires OSIM to expose data-column-id attributes on cells.
       const cell = dataRow.locator('td').nth(AFFECT_COLUMN_MAP.Component);
+      await cell.scrollIntoViewIfNeeded();
       await cell.dblclick();
 
       const textInput = cell.locator('input[type="text"]');
