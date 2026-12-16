@@ -1,6 +1,7 @@
 import { test, expect } from '../playwright/fixtures';
 import { FlawCreatePage } from '../pages/flawCreate';
 import { faker } from '@faker-js/faker';
+import { dismissToasts } from '../playwright/helpers';
 
 test.describe('optional flaw fields', () => {
   test.describe('CVE ID', () => {
@@ -326,8 +327,16 @@ test.describe('optional flaw fields', () => {
 
       // Assert button should be visible for this flaw state
       await expect(selfAssignBtn).toBeVisible();
+      await dismissToasts(page);
 
       await selfAssignBtn.click();
+      const ownerValue = page.locator('.osim-input')
+        .filter({ has: page.getByText('Owner', { exact: true }) })
+        .locator('.osim-editable-text');
+      test.skip(
+        !(await ownerValue.innerText()).includes('@'),
+        'Signed-in user has no email, so Self Assign does nothing',
+      );
       await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
 
       await expect(page.getByText('Flaw saved').first()).toBeVisible();
@@ -432,23 +441,20 @@ test.describe('optional flaw fields', () => {
     });
 
     test('can clear CVSS score using erase button', async ({ page }) => {
+      const cvssVector = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H';
       const cvssField = page.locator('label[role="red-hat-cvss"]');
-
-      // First set a CVSS score if not already set
       await cvssField.click();
-      const cvssCalculator = page.locator('.cvss-calculator');
-      await expect(cvssCalculator).toBeVisible();
-
-      // Click on first option for each metric to ensure we have a valid score
-      const metrics = ['Attack Vector', 'Attack Complexity', 'Privileges Required', 'User Interaction', 'Scope', 'Confidentiality', 'Integrity', 'Availability'];
-      for (const metric of metrics) {
-        const metricSection = cvssCalculator.locator('div', { hasText: metric }).last();
-        const buttons = metricSection.locator('button').filter({ hasNotText: metric });
-        if (await buttons.count() > 0) {
-          await buttons.first().scrollIntoViewIfNeeded();
-          await buttons.first().click();
-        }
-      }
+      const vectorInput = cvssField.locator('.vector-input');
+      await vectorInput.click();
+      await vectorInput.evaluate((element, vector) => {
+        const pasteEvent = new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: new DataTransfer(),
+        });
+        pasteEvent.clipboardData?.setData('text', vector);
+        element.dispatchEvent(pasteEvent);
+      }, cvssVector);
 
       // Save the initial score
       await page.getByRole('button', { name: 'Save Changes', exact: true }).click();

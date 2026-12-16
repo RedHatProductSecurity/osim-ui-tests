@@ -1,5 +1,5 @@
 import { Agent, setGlobalDispatcher } from 'undici';
-import { type BrowserContextOptions } from '@playwright/test';
+import { type BrowserContextOptions, type Page } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'fs/promises';
 import dayjs_base from 'dayjs';
 import utc_plugin from 'dayjs/plugin/utc';
@@ -128,6 +128,24 @@ export async function saveApiKeysToBackend(apiKeys: { bugzilla?: string; jira?: 
   if (!resp.ok) {
     const text = await resp.text();
     throw new Error(`Failed to save API keys: ${resp.status} ${resp.statusText} - ${text}`);
+  }
+}
+
+/** Close persistent toasts so they cannot intercept the next click. */
+export async function dismissToasts(page: Page) {
+  const clearAll = page.locator('.osim-toast-container').getByRole('button', { name: /Clear All/i });
+  const close = page.locator('.osim-toast-close-btn');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (await clearAll.isVisible().catch(() => false)) {
+      // Toast timestamps re-render every second, so a normal click never becomes stable.
+      const clicked = await clearAll.click({ force: true, timeout: 1000 }).then(() => true, () => false);
+      if (!clicked) return;
+      continue;
+    }
+    const button = close.first();
+    if (!await button.isVisible().catch(() => false)) return;
+    const clicked = await button.click({ force: true, timeout: 1000 }).then(() => true, () => false);
+    if (!clicked) return;
   }
 }
 

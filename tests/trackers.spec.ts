@@ -41,7 +41,7 @@ test.describe('tracker manager', () => {
 
       // Save
       await page.getByRole('button', { name: 'Save Changes', exact: true }).click();
-      await expect(page.getByText(/Flaw saved|\d+ affects? (updated|created)/i)).toBeVisible({ timeout: 60000 });
+      await expect(page.getByText(/\d+ affects? created/i).first()).toBeVisible({ timeout: 60000 });
     });
   });
 
