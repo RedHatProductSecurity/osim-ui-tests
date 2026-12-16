@@ -141,13 +141,18 @@ export class FlawCreatePage {
     await this.submitButton.click();
   }
 
-  static async createFlawWithAPI(options: { embargoed?: boolean; major_incident_state?: string; withOwner?: boolean } = {}): Promise<string> {
+  static async createFlawWithAPI(options: {
+    embargoed?: boolean;
+    impact?: string;
+    major_incident_state?: string;
+    withOwner?: boolean;
+  } = {}): Promise<string> {
     const { access } = await authenticate();
-    const { embargoed = false, major_incident_state, withOwner = true } = options;
+    const { embargoed = false, impact = '', major_incident_state, withOwner = true } = options;
 
     const flawId = faker.string.alphanumeric({ length: 5, casing: 'upper' });
     const flaw: Record<string, unknown> = {
-      impact: '',
+      impact,
       components: ['e2e', flawId],
       title: 'Test flaw ' + flawId,
       classification: {

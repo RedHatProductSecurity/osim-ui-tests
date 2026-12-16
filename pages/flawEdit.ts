@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { FlawCreatePage } from './flawCreate';
 import { faker } from '@faker-js/faker';
-import { getFlawFromAPI, sleep } from 'playwright/helpers';
+import { dismissToasts, getFlawFromAPI, sleep } from 'playwright/helpers';
 
 export type CommentType = 'public' | 'private' | 'internal';
 export type Affectedness = 'NEW' | 'AFFECTED' | 'NOTAFFECTED' | '';
@@ -18,26 +18,24 @@ export interface AffectData {
 }
 
 /**
- * Visible-column indices for the affects table (default order, nothing hidden).
- * Matches osim columnDefinitions.tsx as of 2026.12.1:
- * 0=Checkbox, 1=Related CVEs, 2=Label, 3=Provenance, 4=Product Stream,
- * 5=Module, 6=Team, 7=Component, 8=Analyzed Component (PURL),
- * 9=Subpackage PURLs, 10=Affectedness, 11=Not Affected Justification,
- * 12=Resolution, 13=Impact, then CVSS / trackers / dates / actions.
- * Module and Team are read-only; OSIDB fills them from the product stream.
+ * Header labels in the affects table. Cells are resolved from the live header
+ * row so a hidden or reordered column cannot shift the edit onto the wrong cell.
+ * Justification and Resolution render no select until Affectedness is set.
  */
-export const AFFECT_COLUMN_MAP = {
-  'Provenance': 3,
-  'Product Stream': 4,
-  'Module': 5,
-  'Team': 6,
-  'Component': 7,
-  'PURL': 8,
-  'Affectedness': 10,
-  'Justification': 11,
-  'Resolution': 12,
-  'Impact': 13,
+export const AFFECT_COLUMN_HEADERS = {
+  'Provenance': 'Provenance',
+  'Product Stream': 'Product Stream',
+  'Module': 'Module',
+  'Team': 'Team',
+  'Component': 'Component',
+  'PURL': 'Analyzed Component',
+  'Affectedness': 'Affectedness',
+  'Justification': 'Not Affected Justification',
+  'Resolution': 'Resolution',
+  'Impact': 'Impact',
 } as const;
+
+export type AffectColumn = keyof typeof AFFECT_COLUMN_HEADERS;
 
 export class FlawEditPage extends FlawCreatePage {
   readonly createJiraTaskButton: Locator;
@@ -211,28 +209,84 @@ export class FlawEditPage extends FlawCreatePage {
   }
 
   /**
-   * Fill a field in an affect row.
+   * Column index from the visible header text. `th` text can wrap, so compare
+   * the collapsed label rather than a hard-coded nth().
    */
-  async fillAffectField(row: Locator, columnName: keyof typeof AFFECT_COLUMN_MAP, value: string, isSelect = false) {
-    const columnIndex = AFFECT_COLUMN_MAP[columnName];
+  async columnIndex(columnName: AffectColumn): Promise<number> {
+    const headerLabel = AFFECT_COLUMN_HEADERS[columnName];
+    const headers = this.affectsTable.locator('thead tr').first().locator('th');
+    const count = await headers.count();
+    const seen: string[] = [];
 
-    const cell = row.locator('td').nth(columnIndex);
-    await cell.scrollIntoViewIfNeeded();
+    for (let index = 0; index < count; index++) {
+      const label = (await headers.nth(index).innerText()).replace(/\s+/g, ' ').trim();
+      seen.push(label);
+      if (label === headerLabel || label.startsWith(`${headerLabel} `)) {
+        return index;
+      }
+    }
 
-    // EditableCell starts in display mode (span); double-click to enter edit mode
-    await cell.dblclick();
+    throw new Error(`Affect column "${headerLabel}" was not found. Headers: ${seen.join(' | ')}`);
+  }
+
+  /**
+   * Fill a field in an affect row.
+   * EditableCell listens on its display span, and the row is top-aligned, so a
+   * double-click on the td center misses once the row is taller than the text.
+   * Enter is not used: it submits the flaw form.
+   */
+  async fillAffectField(row: Locator, columnName: AffectColumn, value: string, isSelect = false) {
+    const cell = row.locator('td').nth(await this.columnIndex(columnName));
+    const display = cell.locator('span').first();
+    await display.evaluate((element) => {
+      element.scrollIntoView({ block: 'center', inline: 'center' });
+    });
+
+    const editor = isSelect ? cell.locator('select') : cell.locator('input[type="text"]');
+    await display.dblclick();
+    const opened = await editor.waitFor({ state: 'visible', timeout: 1000 }).then(() => true, () => false);
+    if (!opened) {
+      // A double-click can open the editor and blur it shut in the same gesture.
+      if (await display.isVisible()) {
+        await display.dblclick();
+      }
+      await editor.waitFor({ state: 'visible', timeout: 5000 });
+    }
 
     if (isSelect) {
-      const select = cell.locator('select');
-      await select.waitFor({ state: 'visible', timeout: 5000 });
-      await select.selectOption(value);
-      await select.press('Enter');
+      await editor.selectOption(value);
     } else {
-      const input = cell.locator('input');
-      await input.waitFor({ state: 'visible', timeout: 5000 });
-      await input.fill(value);
-      await input.press('Enter');
+      await editor.fill(value);
     }
+    await editor.evaluate((element) => {
+      if (element instanceof HTMLElement) element.blur();
+    });
+    await cell.locator('span').filter({ hasText: value }).first()
+      .waitFor({ state: 'visible', timeout: 5000 });
+  }
+
+  /**
+   * OSIDB rejects an affect impact above the flaw impact. Affects are saved
+   * before the flaw, so the flaw impact has to be stored first.
+   */
+  async ensureFlawImpact(impact: AffectImpact) {
+    const rank: Record<string, number> = {
+      '': 0,
+      'NONE': 0,
+      'LOW': 1,
+      'MODERATE': 2,
+      'IMPORTANT': 3,
+      'CRITICAL': 4,
+    };
+    const flawImpact = this.impactBox.locator('select');
+    const current = await flawImpact.inputValue();
+    if ((rank[current] ?? 0) >= (rank[impact] ?? 0)) return;
+
+    await flawImpact.selectOption(impact);
+    await this.submitButton.click();
+    await this.page.getByText('Flaw saved').first().waitFor({ state: 'visible', timeout: 60000 });
+    // A leftover "Flaw saved" toast makes a later affect-save check pass early.
+    await dismissToasts(this.page);
   }
 
   async addAffect(options: AffectData = {}) {
@@ -245,6 +299,9 @@ export class FlawEditPage extends FlawCreatePage {
       impact = 'LOW',
     } = options;
 
+    if (impact) {
+      await this.ensureFlawImpact(impact);
+    }
     await this.clickAddNewAffect();
     const newRow = this.getEditingAffectRow();
 

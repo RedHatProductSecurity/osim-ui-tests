@@ -1,5 +1,5 @@
 import { FlawCreatePage } from '../pages/flawCreate';
-import { FlawEditPage, AFFECT_COLUMN_MAP } from '../pages/flawEdit';
+import { FlawEditPage } from '../pages/flawEdit';
 import { test, expect } from '../playwright/fixtures';
 
 test.describe('affects', () => {
@@ -83,18 +83,8 @@ test.describe('affects', () => {
     });
 
     test('can edit and save affect', async ({ page, flawEditPage }) => {
-      const affectsTable = page.locator('table').filter({ has: page.locator('thead:has-text("Product Stream")') }).first();
-      const dataRow = affectsTable.locator('tbody tr').first();
-      // TODO: nth() indices break if columns are hidden/reordered via user settings (persisted in browser).
-      // Fix requires OSIM to expose data-column-id attributes on cells.
-      const cell = dataRow.locator('td').nth(AFFECT_COLUMN_MAP.Component);
-      await cell.scrollIntoViewIfNeeded();
-      await cell.dblclick();
-
-      const textInput = cell.locator('input[type="text"]');
-      await textInput.waitFor({ state: 'visible', timeout: 10000 });
-      await textInput.fill(`edited-${Date.now()}`);
-      await textInput.press('Enter');
+      const dataRow = flawEditPage.affectRows.first();
+      await flawEditPage.fillAffectField(dataRow, 'Component', `edited-${Date.now()}`);
 
       await expect(dataRow).toHaveClass(/modified/, { timeout: 5000 });
       await flawEditPage.submitButton.click();
