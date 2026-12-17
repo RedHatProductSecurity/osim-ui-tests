@@ -9,9 +9,8 @@ This repository contains end-to-end tests for [OSIM](https://github.com/RedHatPr
 - `JIRA_USERNAME`: Display name of the authenticated user in Jira (used for UI assertions)
 - `JIRA_EMAIL`: Email address of the authenticated user in Jira (used as owner/contributor identifier)
 - `JIRA_API_KEY`: API key for JIRA (used for API calls during test setup)
-- `BUGZILLA_API_KEY`: API key for Bugzilla (used for API calls during test setup)
 
-**Note**: API keys are used for backend API calls during test setup and flaw creation. They are not stored in browser localStorage during tests, as the main OSIM application now stores API keys securely on the backend.
+**Note**: The Jira API key is used for backend API calls during test setup and flaw creation. It is not stored in browser localStorage during tests, as OSIM stores API keys on the backend.
 
 The project uses [dotenv](https://www.npmjs.com/package/dotenv) to load the environment variables from a `.env` file.
 

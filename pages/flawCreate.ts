@@ -60,14 +60,10 @@ export class FlawCreatePage {
 
     // If redirected to settings (API keys missing), fill in keys and retry
     if (this.page.url().includes('/settings')) {
-      const bugzillaInput = this.page.getByLabel('Bugzilla API Key');
       const jiraInput = this.page.getByLabel('JIRA API Token');
 
-      await bugzillaInput.waitFor({ state: 'visible', timeout: 5000 });
+      await jiraInput.waitFor({ state: 'visible', timeout: 5000 });
 
-      if (process.env.BUGZILLA_API_KEY) {
-        await bugzillaInput.fill(process.env.BUGZILLA_API_KEY);
-      }
       if (process.env.JIRA_API_KEY) {
         await jiraInput.fill(process.env.JIRA_API_KEY);
       }
@@ -175,7 +171,6 @@ export class FlawCreatePage {
     const resp = await fetch(`${osidbBaseUrl()}/osidb/api/v1/flaws`, {
       headers: {
         'Authorization': 'Bearer ' + access,
-        'bugzilla-api-key': process.env.BUGZILLA_API_KEY || '',
         'content-type': 'application/json',
         'jira-api-key': process.env.JIRA_API_KEY || '',
       },
