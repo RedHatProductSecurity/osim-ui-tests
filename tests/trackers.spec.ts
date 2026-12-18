@@ -5,7 +5,7 @@ import { test, expect } from '../playwright/fixtures';
  * Tracker Manager Tests
  *
  * Tests for the Multi-Flaw Tracker Manager component.
- * Note: Actual tracker filing is NOT tested as it requires external Jira/Bugzilla integration.
+ * Note: Actual tracker filing is NOT tested as it requires external Jira integration.
  */
 test.describe('tracker manager', () => {
   test.describe.configure({ mode: 'serial' });

@@ -113,7 +113,7 @@ export async function getFlawFromAPI<T extends string>(uuid: string, fields?: T[
   return (await resp.json() as Record<T, unknown>);
 }
 
-export async function saveApiKeysToBackend(apiKeys: { bugzilla?: string; jira?: string }): Promise<void> {
+export async function saveApiKeysToBackend(apiKeys: { jira?: string }): Promise<void> {
   const { access } = await authenticate();
 
   const resp = await fetch(`${osidbBaseUrl()}/osidb/integrations`, {

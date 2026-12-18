@@ -41,7 +41,7 @@ test('load setting page', async ({ page }) => {
 });
 
 test('configure api keys', async ({ page }) => {
-  await page.getByLabel('Bugzilla API Key').fill(process.env.BUGZILLA_API_KEY);
+  await expect(page.getByLabel('Bugzilla API Key')).toHaveCount(0);
   await page.getByLabel('JIRA API Token').fill(process.env.JIRA_API_KEY);
 
   // Click the Save Settings button to persist the API keys

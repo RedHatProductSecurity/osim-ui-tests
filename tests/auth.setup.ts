@@ -19,10 +19,7 @@ setup('authenticate', async ({ baseURL }) => {
   // Save API keys to backend so they're available when OSIM loads
   // Skip in CI (ephemeral OSIDB) as the /osidb/integrations endpoint may not be available
   if (!process.env.CI) {
-    const apiKeys: { bugzilla?: string; jira?: string } = {};
-    if (process.env.BUGZILLA_API_KEY) {
-      apiKeys.bugzilla = process.env.BUGZILLA_API_KEY;
-    }
+    const apiKeys: { jira?: string } = {};
     if (process.env.JIRA_API_KEY) {
       apiKeys.jira = process.env.JIRA_API_KEY;
     }
@@ -34,7 +31,7 @@ setup('authenticate', async ({ baseURL }) => {
         console.warn('WARNING: Failed to save API keys to backend:', error);
       }
     } else {
-      console.warn('WARNING: No API keys found in environment variables (BUGZILLA_API_KEY, JIRA_API_KEY)');
+      console.warn('WARNING: No API keys found in environment variables (JIRA_API_KEY)');
     }
   }
 
@@ -123,7 +120,6 @@ setup('authenticate', async ({ baseURL }) => {
             // OSIM reads from this key when the backend /osidb/integrations call fails in dev mode
             name: 'OSIM::DEV-API-KEYS',
             value: JSON.stringify({
-              bugzillaApiKey: process.env.BUGZILLA_API_KEY || 'fake-bz-key',
               jiraApiKey: process.env.JIRA_API_KEY || 'fake-jira-key',
             }),
           },
